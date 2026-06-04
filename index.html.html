@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy Birthday ♥</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300&family=Cormorant+Garamond:ital,wght@0,300;1,300;1,600&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: none;
+    background: #000;
+  }
+
+  #cursor {
+    position: fixed;
+    width: 10px; height: 10px;
+    background: rgba(255,80,80,0.9);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%,-50%);
+    box-shadow: 0 0 6px rgba(255,80,80,0.7);
+  }
+
+  /* ══════════════════════════════
+     SCREEN 1 – COUNTDOWN
+  ══════════════════════════════ */
+  #screen1 {
+    position: fixed; inset: 0;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 1s ease;
+  }
+
+  /* ripple canvas sits behind everything */
+  #ripple-canvas {
+    position: absolute; inset: 0;
+    pointer-events: none;
+  }
+
+  /* ── particle canvas (orbiting dots around number) ── */
+  #particle-canvas {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* number sits on top */
+  #countdown-number {
+    font-family: 'Inter', sans-serif;
+    font-weight: 100;
+    font-size: clamp(110px, 24vw, 200px);
+    color: #fff;
+    letter-spacing: -6px;
+    line-height: 1;
+    position: relative;
+    z-index: 3;
+    text-shadow:
+      0 0 40px rgba(255,255,255,0.22),
+      0 0 90px rgba(255,200,220,0.12);
+    animation: numEnter 0.55s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  @keyframes numEnter {
+    0%   { opacity: 0; transform: scale(0.5); filter: blur(12px); }
+    60%  { filter: blur(0px); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0px); }
+  }
+
+  /* flash burst on each tick */
+  #flash {
+    position: absolute;
+    width: 100%; height: 100%;
+    background: radial-gradient(circle, rgba(255,255,255,0.07) 0%, transparent 65%);
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+  }
+  #flash.burst {
+    animation: flashBurst 0.5s ease-out forwards;
+  }
+  @keyframes flashBurst {
+    0%   { opacity: 1; transform: scale(0.6); }
+    100% { opacity: 0; transform: scale(2);   }
+  }
+
+  #countdown-label {
+    position: relative; z-index: 3;
+    margin-top: 24px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 200;
+    font-size: clamp(10px, 1.6vw, 13px);
+    letter-spacing: 7px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.22);
+    animation: labelFadeIn 2s ease forwards;
+    opacity: 0;
+  }
+  @keyframes labelFadeIn {
+    0%   { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0);   }
+  }
+
+  #screen1.fade-out { opacity: 0; pointer-events: none; }
+
+  /* ══════════════════════════════
+     SCREEN 2 – NIGHT SKY
+  ══════════════════════════════ */
+  #screen2 {
+    position: fixed; inset: 0;
+    background: #03020a;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    pointer-events: none;
+    z-index: 50;
+    overflow: hidden;
+  }
+  #screen2.visible { opacity: 1; pointer-events: all; }
+
+  #stars-canvas {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  #scenery {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 100%; height: 32%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Message */
+  #message-wrap {
+    position: absolute; inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 24px;
+  }
+
+  #message-box {
+    text-align: center;
+    max-width: 520px;
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 2s ease 0.8s, transform 2s ease 0.8s;
+  }
+  #message-box.show { opacity: 1; transform: translateY(0); }
+
+  .msg-tag {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: clamp(10px, 1.8vw, 12px);
+    letter-spacing: 4px;
+    color: rgba(255,180,180,0.5);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .msg-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 6.5vw, 50px);
+    color: #fff;
+    line-height: 1.12;
+    margin-bottom: 18px;
+    text-shadow: 0 0 40px rgba(255,130,160,0.4);
+  }
+  .msg-headline em { font-style: italic; color: #ffb3c6; }
+
+  .msg-body {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: clamp(13px, 2.6vw, 17px);
+    color: rgba(255,220,230,0.8);
+    line-height: 1.9;
+    margin-bottom: 26px;
+  }
+
+  .msg-sign {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(11px, 1.8vw, 14px);
+    color: rgba(255,180,200,0.48);
+    letter-spacing: 2px;
+  }
+
+  /* ══════════════════════════════
+     BALLOONS
+  ══════════════════════════════ */
+  .balloon-wrap {
+    position: fixed;
+    pointer-events: none;
+    z-index: 200;
+    transform: translate(-50%, -100%);
+  }
+
+  .balloon-svg {
+    animation: balloonRise 4.8s ease-out forwards;
+    transform-origin: 50% 50%;
+  }
+
+  @keyframes balloonRise {
+    0%   { transform: translateY(0)     scale(0)    rotate(0deg);  opacity: 1; }
+    7%   { transform: translateY(-6px)  scale(1.04) rotate(-3deg); opacity: 1; }
+    25%  { transform: translateY(-95px)  scale(1)   rotate(4deg); }
+    50%  { transform: translateY(-210px) scale(1)   rotate(-3deg); }
+    75%  { transform: translateY(-340px) scale(0.97) rotate(2deg); opacity: 0.85; }
+    100% { transform: translateY(-480px) scale(0.9)  rotate(1deg); opacity: 0; }
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 13px;
+    color: rgba(255,200,210,0.35);
+    z-index: 300;
+    pointer-events: none;
+    letter-spacing: 1px;
+    animation: hintFade 4s ease 2.5s forwards;
+    opacity: 0;
+    white-space: nowrap;
+  }
+  @keyframes hintFade {
+    0%  { opacity: 0; }
+    15% { opacity: 1; }
+    75% { opacity: 1; }
+    100%{ opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+
+<!-- ── SCREEN 1 ── -->
+<div id="screen1">
+  <canvas id="ripple-canvas"></canvas>
+  <canvas id="particle-canvas"></canvas>
+  <div id="flash"></div>
+  <div id="countdown-number">10</div>
+  <div id="countdown-label">get ready for a special surprise</div>
+</div>
+
+<!-- ── SCREEN 2 ── -->
+<div id="screen2">
+  <canvas id="stars-canvas"></canvas>
+
+  <svg id="scenery" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="195" width="1440" height="25" fill="#04020d"/>
+    <ellipse cx="720" cy="198" rx="280" ry="10" fill="rgba(160,130,255,0.055)"/>
+    <g fill="#04020d">
+      <rect x="28"  y="188" width="4" height="10"/>
+      <rect x="54"  y="190" width="3" height="8"/>
+      <rect x="82"  y="186" width="4" height="12"/>
+      <rect x="112" y="189" width="3" height="9"/>
+      <rect x="140" y="187" width="4" height="11"/>
+      <rect x="168" y="190" width="3" height="8"/>
+      <rect x="196" y="185" width="4" height="13"/>
+      <rect x="222" y="188" width="3" height="10"/>
+      <polygon points="30,188 20,162 40,162"/>
+      <polygon points="30,172 17,148 43,148"/>
+      <polygon points="30,158 15,132 45,132"/>
+      <polygon points="56,190 47,168 65,168"/>
+      <polygon points="56,175 44,155 68,155"/>
+      <polygon points="84,186 72,156 96,156"/>
+      <polygon points="84,167 69,142 99,142"/>
+      <polygon points="84,153 67,124 101,124"/>
+      <polygon points="114,189 104,165 124,165"/>
+      <polygon points="114,172 101,150 127,150"/>
+      <polygon points="142,187 130,160 154,160"/>
+      <polygon points="142,170 128,146 156,146"/>
+      <polygon points="142,156 126,130 158,130"/>
+      <polygon points="170,190 161,170 179,170"/>
+      <polygon points="170,177 159,158 181,158"/>
+      <polygon points="198,185 184,152 212,152"/>
+      <polygon points="198,165 182,138 214,138"/>
+      <polygon points="198,150 180,120 216,120"/>
+      <polygon points="224,188 214,166 234,166"/>
+      <polygon points="224,173 212,152 236,152"/>
+    </g>
+    <g fill="#04020d">
+      <rect x="1214" y="188" width="4" height="10"/>
+      <rect x="1244" y="190" width="3" height="8"/>
+      <rect x="1268" y="186" width="4" height="12"/>
+      <rect x="1296" y="189" width="3" height="9"/>
+      <rect x="1322" y="187" width="4" height="11"/>
+      <rect x="1350" y="190" width="3" height="8"/>
+      <rect x="1374" y="185" width="4" height="13"/>
+      <rect x="1402" y="188" width="3" height="10"/>
+      <polygon points="1216,188 1206,166 1226,166"/>
+      <polygon points="1216,173 1204,153 1228,153"/>
+      <polygon points="1246,190 1237,170 1255,170"/>
+      <polygon points="1246,177 1235,158 1257,158"/>
+      <polygon points="1270,186 1258,156 1282,156"/>
+      <polygon points="1270,167 1255,142 1285,142"/>
+      <polygon points="1270,153 1253,124 1287,124"/>
+      <polygon points="1298,189 1288,165 1308,165"/>
+      <polygon points="1298,172 1285,150 1311,150"/>
+      <polygon points="1324,187 1312,158 1336,158"/>
+      <polygon points="1324,170 1310,146 1338,146"/>
+      <polygon points="1324,156 1308,130 1340,130"/>
+      <polygon points="1352,190 1343,170 1361,170"/>
+      <polygon points="1352,177 1341,158 1363,158"/>
+      <polygon points="1376,185 1362,150 1390,150"/>
+      <polygon points="1376,164 1360,138 1392,138"/>
+      <polygon points="1376,150 1358,118 1394,118"/>
+      <polygon points="1404,188 1394,166 1414,166"/>
+      <polygon points="1404,173 1392,152 1416,152"/>
+    </g>
+  </svg>
+
+  <div id="message-wrap">
+    <div id="message-box">
+      <span class="msg-tag">✦ a note under the stars ✦</span>
+      <h1 class="msg-headline">Happy Birthday,<br><em>my love</em></h1>
+      <p class="msg-body">
+        <!-- ✏️  EDIT YOUR MESSAGE BELOW -->
+        Every star up there tonight is just the universe showing off<br>
+        because you were born on this day.<br><br>
+        You make every ordinary moment feel like magic,<br>
+        and I'm the luckiest person alive to share mine with you.
+        <!-- ✏️  END OF MESSAGE -->
+      </p>
+
+    </div>
+  </div>
+
+  <div id="hint">tap anywhere for a surprise ✨</div>
+</div>
+
+<script>
+// ── cursor ──
+const cursor = document.getElementById('cursor');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top  = e.clientY + 'px';
+});
+
+// ══════════════════════════════
+// RIPPLE (water-drop rings)
+// ══════════════════════════════
+const rippleCanvas = document.getElementById('ripple-canvas');
+const rctx = rippleCanvas.getContext('2d');
+rippleCanvas.width  = window.innerWidth;
+rippleCanvas.height = window.innerHeight;
+const cx = rippleCanvas.width  / 2;
+const cy = rippleCanvas.height / 2;
+const ripples = [];
+
+function addRipple() {
+  ripples.push({ r: 1, alpha: 0.4, speed: 2.6 + Math.random() * 1.6 });
+}
+addRipple();
+const rippleInterval = setInterval(addRipple, 1000);
+
+(function drawRipples() {
+  rctx.clearRect(0, 0, rippleCanvas.width, rippleCanvas.height);
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const rp = ripples[i];
+    rp.r    += rp.speed;
+    rp.alpha -= 0.005;
+    if (rp.alpha <= 0) { ripples.splice(i, 1); continue; }
+    rctx.beginPath();
+    rctx.arc(cx, cy, rp.r, 0, Math.PI * 2);
+    rctx.strokeStyle = `rgba(255,255,255,${rp.alpha})`;
+    rctx.lineWidth = 0.8;
+    rctx.stroke();
+  }
+  requestAnimationFrame(drawRipples);
+})();
+
+// ══════════════════════════════
+// ORBITING PARTICLES
+// ══════════════════════════════
+const pCanvas = document.getElementById('particle-canvas');
+const pctx    = pCanvas.getContext('2d');
+pCanvas.width  = window.innerWidth;
+pCanvas.height = window.innerHeight;
+
+// particles orbit the centre of the screen
+const pcx = pCanvas.width  / 2;
+const pcy = pCanvas.height / 2;
+
+const particles = [];
+const NUM_PARTICLES = 28;
+for (let i = 0; i < NUM_PARTICLES; i++) {
+  const angle  = (i / NUM_PARTICLES) * Math.PI * 2;
+  const orbit  = 90 + Math.random() * 55;  // radius
+  const speed  = (0.004 + Math.random() * 0.006) * (Math.random() > 0.5 ? 1 : -1);
+  const size   = 0.8 + Math.random() * 1.6;
+  const phase  = Math.random() * Math.PI * 2; // for alpha pulsing
+  particles.push({ angle, orbit, speed, size, phase, alpha: Math.random() * 0.5 + 0.3 });
+}
+
+let particleActive = true;
+(function drawParticles() {
+  if (!particleActive) return;
+  pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+  const t = Date.now() * 0.001;
+  particles.forEach(p => {
+    p.angle += p.speed;
+    const px = pcx + Math.cos(p.angle) * p.orbit;
+    const py = pcy + Math.sin(p.angle) * p.orbit * 0.38; // flatten into ellipse
+    const alpha = p.alpha * (0.5 + 0.5 * Math.sin(t * 1.8 + p.phase));
+
+    pctx.beginPath();
+    pctx.arc(px, py, p.size, 0, Math.PI * 2);
+    const g = pctx.createRadialGradient(px, py, 0, px, py, p.size * 3);
+    g.addColorStop(0, `rgba(255,220,235,${alpha})`);
+    g.addColorStop(1, `rgba(255,180,210,0)`);
+    pctx.fillStyle = g;
+    pctx.fill();
+  });
+  requestAnimationFrame(drawParticles);
+})();
+
+// ══════════════════════════════
+// COUNTDOWN
+// ══════════════════════════════
+const numEl  = document.getElementById('countdown-number');
+const flashEl= document.getElementById('flash');
+const s1     = document.getElementById('screen1');
+const s2     = document.getElementById('screen2');
+const msgBox = document.getElementById('message-box');
+let count = 10;
+
+function triggerFlash() {
+  flashEl.classList.remove('burst');
+  void flashEl.offsetWidth;
+  flashEl.classList.add('burst');
+}
+
+function tick() {
+  numEl.style.animation = 'none';
+  void numEl.offsetWidth;
+  numEl.style.animation = 'numEnter 0.55s cubic-bezier(0.16,1,0.3,1)';
+  numEl.textContent = count;
+  triggerFlash();
+
+  if (count <= 0) {
+    clearInterval(rippleInterval);
+    particleActive = false;
+    // brief pause, then transition to screen 2
+    setTimeout(() => {
+      s1.classList.add('fade-out');
+      s2.classList.add('visible');
+      setTimeout(() => {
+        s1.style.display = 'none';
+        msgBox.classList.add('show');
+        initStars();
+        spawnComets();
+      }, 1500);
+    }, 800);
+    return;
+  }
+  count--;
+  setTimeout(tick, 1000);
+}
+
+setTimeout(tick, 300);
+
+// ══════════════════════
+// STARS
+// ══════════════════════
+function initStars() {
+  const canvas = document.getElementById('stars-canvas');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const stars = [];
+  for (let i = 0; i < 300; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height * 0.85,
+      r: Math.random() * 1.4 + 0.25,
+      alpha: Math.random() * 0.7 + 0.2,
+      speed: Math.random() * 0.009 + 0.003,
+      dir: Math.random() > 0.5 ? 1 : -1,
+    });
+  }
+  for (let i = 0; i < 28; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height * 0.6,
+      r: Math.random() * 2 + 1,
+      alpha: Math.random() * 0.5 + 0.4,
+      speed: Math.random() * 0.005 + 0.002,
+      dir: Math.random() > 0.5 ? 1 : -1,
+    });
+  }
+
+  (function drawStars() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stars.forEach(s => {
+      s.alpha += s.speed * s.dir;
+      if (s.alpha >= 0.95 || s.alpha <= 0.1) s.dir *= -1;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 2.8);
+      g.addColorStop(0, `rgba(255,245,255,${s.alpha})`);
+      g.addColorStop(1, `rgba(200,180,255,0)`);
+      ctx.fillStyle = g;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+  })();
+
+  window.addEventListener('resize', () => {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  });
+}
+
+// ══════════════════════
+// COMETS
+// ══════════════════════
+function spawnComets() {
+  function makeComet() {
+    const cv = document.createElement('canvas');
+    cv.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;z-index:3;';
+    cv.width  = window.innerWidth;
+    cv.height = window.innerHeight;
+    s2.appendChild(cv);
+    const c = cv.getContext('2d');
+
+    let x  = Math.random() * window.innerWidth  * 0.55;
+    let y  = Math.random() * window.innerHeight * 0.32;
+    const angle   = (Math.PI / 5) + Math.random() * (Math.PI / 7);
+    const spd     = 6 + Math.random() * 4;
+    const tailLen = 130 + Math.random() * 80;
+    const vx = Math.cos(angle) * spd;
+    const vy = Math.sin(angle) * spd;
+    let life = 0;
+    const maxLife = 85;
+
+    (function step() {
+      c.clearRect(0, 0, cv.width, cv.height);
+      life++;
+      const ha = life < 10 ? life / 10 : (life > 68 ? (maxLife - life) / 17 : 1);
+
+      const grad = c.createLinearGradient(x - vx/spd*tailLen, y - vy/spd*tailLen, x, y);
+      grad.addColorStop(0,   'rgba(255,255,255,0)');
+      grad.addColorStop(0.55,`rgba(220,200,255,${ha*0.28})`);
+      grad.addColorStop(1,   `rgba(255,255,255,${ha*0.92})`);
+
+      c.beginPath();
+      c.moveTo(x - vx/spd*tailLen, y - vy/spd*tailLen);
+      c.lineTo(x, y);
+      c.strokeStyle = grad;
+      c.lineWidth = 1.8;
+      c.lineCap = 'round';
+      c.stroke();
+
+      const gh = c.createRadialGradient(x, y, 0, x, y, 5);
+      gh.addColorStop(0,   `rgba(255,255,255,${ha})`);
+      gh.addColorStop(0.4, `rgba(200,180,255,${ha*0.55})`);
+      gh.addColorStop(1,   'rgba(200,180,255,0)');
+      c.beginPath();
+      c.arc(x, y, 5, 0, Math.PI * 2);
+      c.fillStyle = gh;
+      c.fill();
+
+      x += vx; y += vy;
+      if (life < maxLife) requestAnimationFrame(step);
+      else cv.remove();
+    })();
+  }
+
+  makeComet();
+  setInterval(makeComet, 3800 + Math.random() * 2500);
+}
+
+// ══════════════════════
+// BALLOON
+// ══════════════════════
+function spawnBalloon(x, y) {
+  const wrap = document.createElement('div');
+  wrap.className = 'balloon-wrap';
+  wrap.style.left = x + 'px';
+  wrap.style.top  = y + 'px';
+
+  const w     = 36;
+  const uid   = Date.now() + Math.floor(Math.random() * 9999);
+  const rVal  = 190 + Math.floor(Math.random() * 55);
+  const gVal  = Math.floor(Math.random() * 18);
+  const bVal  = Math.floor(Math.random() * 18);
+  const darkR = Math.max(rVal - 70, 85);
+
+  wrap.innerHTML = `
+  <svg class="balloon-svg"
+       width="${w}" height="${Math.round(w * 3.2)}"
+       viewBox="0 0 60 192"
+       fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="bG${uid}" cx="36%" cy="28%" r="62%">
+        <stop offset="0%"   stop-color="rgb(255,${gVal+85},${bVal+85})"/>
+        <stop offset="40%"  stop-color="rgb(${rVal},${gVal},${bVal})"/>
+        <stop offset="100%" stop-color="rgb(${darkR},0,0)"/>
+      </radialGradient>
+      <radialGradient id="sh${uid}" cx="30%" cy="22%" r="33%">
+        <stop offset="0%"   stop-color="rgba(255,255,255,0.50)"/>
+        <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+      </radialGradient>
+      <linearGradient id="rb${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%"   stop-color="rgb(${Math.max(rVal-20,130)},${gVal+6},${bVal+6})" stop-opacity="1"/>
+        <stop offset="70%"  stop-color="rgb(${Math.max(rVal-20,130)},${gVal+6},${bVal+6})" stop-opacity="0.6"/>
+        <stop offset="100%" stop-color="rgb(${Math.max(rVal-20,130)},${gVal+6},${bVal+6})" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="30" cy="34" rx="22" ry="30" fill="url(#bG${uid})"/>
+    <ellipse cx="21" cy="21" rx="8"  ry="6"  fill="url(#sh${uid})" opacity="0.82"/>
+    <ellipse cx="33" cy="56" rx="11" ry="5"  fill="rgba(0,0,0,0.15)"/>
+    <path d="M27,63 Q30,71 33,63 Q31,61 29,61 Q27,61 27,63Z"
+          fill="rgb(${darkR},0,0)"/>
+    <path d="M30,71 Q19,88 31,108 Q43,128 25,152 Q16,168 29,192
+             L31,192 Q18,168 27,152 Q45,128 33,108 Q21,88 32,71 Z"
+          fill="url(#rb${uid})" opacity="0.9"/>
+  </svg>`;
+
+  document.body.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 5200);
+}
+
+document.addEventListener('click', e => { spawnBalloon(e.clientX, e.clientY); });
+document.addEventListener('touchstart', e => {
+  e.preventDefault();
+  spawnBalloon(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+</script>
+</body>
+</html>
